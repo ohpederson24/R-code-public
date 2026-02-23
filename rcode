@@ -1,0 +1,54 @@
+library(ggplot2)
+library(readr)
+library(tidyverse)
+# be sure to set the current working directory in R Studio to the folder containing this file:
+logFile = "tortoiseA_20200710-110936.csv"
+# read the data from the log file
+data <- readr::read_delim(
+logFile,
+delim = ',',
+col_names = c("tag", "datetime", "ID", "signal1", "noise1", "signal2", "noise2", "signal3",
+"noise3", "signal4", "noise4"),
+col_types = cols(
+tag = col_character(),
+datetime = col_datetime(format = "%Y%m%d-%H%M%S"),
+id = col_character(),
+signal1 = col_double(),
+noise1 = col_double(),
+signal2 = col_double(),
+noise2 = col_double(),
+signal3 = col_double(),
+noise3 = col_double(),
+signal4 = col_double(),
+noise4 = col_double()
+)
+)
+# first step getting rid of everything but the data rows.
+filtered_data<- filter(data,tag == "DATA")
+# second step Remove the tag column since it is no longer needed.
+filtered_data |> select(-tag)
+# Calculates the total signal power by summing up the four signal strengths.
+total_Power <- filtered_data |>
+mutate(totalPower = signal1 + signal2 + signal3 + signal4)
+#Calculates the signal-to-noise ratio for each radio channel using the formula
+signal_noise_ratio <- total_Power |>
+mutate(
+snr_1 = 10 * log10(signal1/ noise1),
+snr_2 = 10 * log10(signal2/ noise2),
+snr_3 = 10 * log10(signal3/ noise3),
+snr_4 = 10 * log10(signal4/ noise4)
+)|>
+#Find the maximum signal-to-noise ratio across the channels, for each row
+rowwise() |>
+mutate(max_signal_noise = max(c(snr_1, snr_2, snr_3, snr_4)))
+#Eliminate the rows with a maximum signal-to-noise ratio < 5.0
+filtered_snr_data <- signal_noise_ratio |>
+filter(max_signal_noise >= 5.0)
+# graphs the data
+ggplot(filtered_snr_data, aes(x = datetime, y = totalPower )) +
+geom_point(size = 0.5) +
+labs(
+x = "datetime",
+y = "totalPower") +
+# creates the facet
+facet_wrap(~ ID)
